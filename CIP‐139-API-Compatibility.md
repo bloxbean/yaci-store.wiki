@@ -1,4 +1,4 @@
-| S. No.    | CIP - 139 API | Yaci API | Compatible |
+| S. No.    | CIP - 139 API | Yaci Store 139 API | Compatible |
 | --------  | ------------- | ---------|------------|
 | 1   | /utxos/asset | /utxos/asset | Yes |
 | 2   | /utxos/transaction_hash     | /utxos/transaction_hash | Yes |
