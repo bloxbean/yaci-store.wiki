@@ -15,6 +15,18 @@
 |GET /epochs/{number}/blocks/{pool_id}|Block distribution by pool - Return the block minted for the epoch specified by stake pool. Supports pagination.|GET /api/v1/blocks/pool/{poolId}|GET /epochs/{number}/blocks/{pool_id}|Partially|Fields to remove: 1. epoch 2. number 3. pool_id<br>Comments: Epoch is currently a query param. Change that to path param to comply|
 |GET /epochs/{number}/parameters|Protocol parameters - Return the protocol parameters for the epoch specified.|GET /api/v1/epochs/{number}/parameters|GET /epochs/{number}/parameters|Partially|Fields to add: 1. epoch 2. cost_models_raw<br>Fields to remove: 1. min_utxo 2. pvtpp_security_group<br>Fields to change: 1. dvt_ppnetwork_group → dvt_p_p_network_group 2. dvt_ppeconomic_group → dvt_p_p_economic_group 3. dvt_pptechnical_group → dvt_p_p_technical_group 4. dvt_ppgov_group → dvt_p_p_gov_group|
 
+
+## Cardano >> Assets
+
+|Blockfrost API|Description|Current Yaci API|Future Yaci API (prefix = /api/v1/blockfrost)|Compatible|Identified Gaps|
+|---|---|---|---|---|---|
+|GET /assets|Assets list - Return the list of assets with pagination support.|Missing|GET /assets|No|Missing API|
+|GET /assets/{asset}|Specific asset - Return the details of the requested asset.|GET /api/v1/assets/{asset}|GET /assets/{asset}|Partially|Need to verify field compatibility|
+|GET /assets/{asset}/history|Asset history - Return the history of the requested asset. Supports pagination.|Missing|GET /assets/{asset}/history|No|Missing API|
+|GET /assets/{asset}/transactions|Asset transactions - Return the transactions related to the requested asset. Supports pagination.|Missing|GET /assets/{asset}/transactions|No|Missing API|
+|GET /assets/{asset}/addresses|Asset addresses - Return all addresses that hold the requested asset. Supports pagination.|Missing|GET /assets/{asset}/addresses|No|Missing API|
+
+
 ## Cardano >> Blocks
 
 |Blockfrost API|Description|Current Yaci API|Future Yaci API (prefix = /api/v1/blockfrost)|Compatible|Identified Gaps|
@@ -60,16 +72,6 @@
 |GET /addresses/{address}/total|Address total - Return the total balance of the requested address.|Missing|GET /addresses/{address}/total|No|Missing API|
 |GET /addresses/{address}/utxos|Address UTXOs - Return all UTXOs at the requested address. Supports pagination.|Missing|GET /addresses/{address}/utxos|No|Missing API|
 |GET /addresses/{address}/transactions|Address transactions - Return all transactions for the requested address. Supports pagination.|Missing|GET /addresses/{address}/transactions|No|Missing API|
-
-## Cardano >> Assets
-
-|Blockfrost API|Description|Current Yaci API|Future Yaci API (prefix = /api/v1/blockfrost)|Compatible|Identified Gaps|
-|---|---|---|---|---|---|
-|GET /assets|Assets list - Return the list of assets with pagination support.|Missing|GET /assets|No|Missing API|
-|GET /assets/{asset}|Specific asset - Return the details of the requested asset.|GET /api/v1/assets/{asset}|GET /assets/{asset}|Partially|Need to verify field compatibility|
-|GET /assets/{asset}/history|Asset history - Return the history of the requested asset. Supports pagination.|Missing|GET /assets/{asset}/history|No|Missing API|
-|GET /assets/{asset}/transactions|Asset transactions - Return the transactions related to the requested asset. Supports pagination.|Missing|GET /assets/{asset}/transactions|No|Missing API|
-|GET /assets/{asset}/addresses|Asset addresses - Return all addresses that hold the requested asset. Supports pagination.|Missing|GET /assets/{asset}/addresses|No|Missing API|
 
 ## Cardano >> Pools
 
