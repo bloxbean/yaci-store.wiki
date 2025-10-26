@@ -137,3 +137,10 @@
 | GET /metadata/txs/labels/{label}/cbor | Transaction metadata content in CBOR - Transaction metadata per label.      | GET /api/v1/txs/{txHash}/metadata/cbor  | GET /metadata/txs/labels/{label}/cbor         | No         | Fields to ADD:<br>1. `tx_hash` (string)<br>2. `cbor_metadata` (null or other type)<br><br>Fields to REMOVE:<br>1. `block_number`<br>2. `block_time`<br>3. `label`<br>4. `slot`<br><br>Fields to CHANGE:<br>1. `metadata` - Keep but type changes from string ("string") to null<br><br>**Comments:** Both source and target are arrays of objects. The target replaces blockchain metadata fields (`block_number`, `block_time`, `slot`) and the `label` field with `tx_hash` as the primary identifier. It also adds `cbor_metadata` field (set to null). The `metadata` field is retained but its value changes from a string to null in this example.<br><br>Blockfrost API provides CBOR information on each label while Yaci provides CBOR information for each transaction. The data is present, but needs to be grouped in a different way.                                                                                                                                                                                                                                                                                                                              |
 
 
+## Cardano >> Ledger
+
+|Blockfrost API|Description|Current Yaci API|Future Yaci API (prefix = /api/v1/blockfrost)|Compatible|Identified Gaps|
+|---|---|---|---|---|---|
+| GET /genesis   | Blockchain genesis - Return the information about blockchain genesis. | Missing          | GET /genesis                                  | No         | Missing API     |
+
+
