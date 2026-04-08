@@ -99,7 +99,7 @@ Index definitions live in `components/dbutils/src/main/resources/`:
 | `idx_instant_reward_address_slot` | `instant_reward` | Covers `rewards_sum` adapot query |
 | `idx_reward_rest_address_slot` | `reward_rest` | Covers `rewards_sum` adapot query |
 
-### Blockfrost-specific indexes — per module
+### Blockfrost-specific indexes — per module (Proposal, will update)
 
 All scripts use `CREATE INDEX CONCURRENTLY IF NOT EXISTS` — safe to run on live databases and idempotent.
 
