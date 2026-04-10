@@ -20,7 +20,7 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 
 | Module | Endpoints | Issue | PR | Status |
 |---|---|---|---|---|
-| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#835](https://github.com/bloxbean/yaci-store/issues/835) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Open — last updated Apr 7 |
+| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#835](https://github.com/bloxbean/yaci-store/issues/835) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Open — validated on 6 preprod datasets, `141 / 144` checks matched; only accepted AdaPot `/rewards` timing limitation remains |
 | **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — needs review |
 | **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#851](https://github.com/bloxbean/yaci-store/issues/851) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | Open — ready to merge |
 | **Governance** | `/governance/dreps/*` + `/governance/proposals/*` (17 endpoints) | [#864](https://github.com/bloxbean/yaci-store/issues/864) | [#865](https://github.com/bloxbean/yaci-store/pull/865) | Open — reviewers assigned |
@@ -47,13 +47,18 @@ These are **persistent limitations** across all merged and in-progress modules. 
 
 | Gap | Affected endpoints | Required config | Notes |
 |---|---|---|---|
-| **`active_stake` null** | `/epochs/*`, `/accounts/{stake}` | `store.adapot.enabled=true` | Graceful degradation when disabled |
-| **`rewards_sum` / `withdrawable_amount` underreported** | `/accounts/{stake}` | `store.adapot.enabled=true` | Missing `instant_reward` + `reward_rest` sources — tracked in [#836](https://github.com/bloxbean/yaci-store/pull/836) |
+| **`active_stake` null** | `/epochs/*` | `store.adapot.enabled=true` | Graceful degradation when disabled |
+| **Latest `/accounts/{stake}/rewards` row can lag Blockfrost by 1 row** | `/accounts/{stake}/rewards` | `store.adapot.enabled=true` | Accepted AdaPot timing limitation on live data. Reproduced on preprod dataset validation for `C_many_regs`, `F_balanced_history`, and `L_mixed_reward_history` during [#836](https://github.com/bloxbean/yaci-store/pull/836) |
 | **`live_stake` / `live_delegators` always `"0"`** | `/pools/{id}`, `/pools/extended` | Requires real-time ledger state | Not available in yaci-store — tracked in [#847](https://github.com/bloxbean/yaci-store/pull/847) |
-| **`drep_id` always null** | `/accounts/{stake}` | Conway DRep delegation not wired to account | Planned future work |
 | **`calidus_key` always null** | `/pools/{id}` | CIP-0119 not indexed | Out of scope |
 | **`ratified_epoch` / `expired_epoch` null** | `/governance/proposals/*` | `store.governance-aggr.enabled=true` | Graceful degradation — tracked in [#865](https://github.com/bloxbean/yaci-store/pull/865) |
 | **`json_metadata` / `bytes` null** on governance anchors | `/governance/dreps/{id}/metadata`, `/governance/proposals/{id}/metadata` | External metadata fetching out of scope | On-chain anchor URL/hash returned only |
+
+### Account follow-up (architecture, not current parity blocker)
+
+| Item | Affected endpoints | Notes |
+|---|---|---|
+| **Shared `account_rewards` DB view is still missing** | `/accounts/{stake}` | `withdrawable_amount` currently matches tested preprod datasets, but it is still computed in the reader instead of a reusable DB view. Follow-up issue should add `account_rewards` for `withdrawable_amount` and keep same-slot tie-breaking as later work. |
 
 ### Minor / Cosmetic Gaps
 
@@ -266,23 +271,50 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_drep_registration_tx_hash
 <details>
 <summary>📋 blockfrost-account-index-postgresql.sql</summary>
 
+Account-specific extra indexes documented for this module:
+
+| Index name | Table | Used by |
+|---|---|---|
+| `idx_address_stake_address_addr_full` | `address` | `/accounts/{stake}/addresses` when `store.utxo.save-address=true` |
+| `idx_address_utxo_owner_stake_addr_owner_addr` | `address_utxo` | `/accounts/{stake}/addresses` fallback path ordered by payment address |
+| `idx_address_utxo_owner_stake_addr_slot_output_index` | `address_utxo` | `/accounts/{stake}/utxos`, output-side account transaction batch scans |
+| `idx_tx_input_tx_hash_output_index` | `tx_input` | unspent checks and `address_utxo -> tx_input` joins |
+| `idx_tx_input_spent_tx_hash` | `tx_input` | spending-side transaction lookups in `/accounts/{stake}/transactions` |
+
+These are the extra account-module indexes documented in addition to indexes already covered by `index.yml` or existing primary keys.
+
 ```sql
--- NOTE: idx_address_utxo_owner_stake_addr already in index.yml
+-- NOTE: current account reader no longer uses address_tx_amount.
+-- It reads from address, address_utxo, tx_input, transaction, reward_rest, instant_reward, and withdrawal.
+--
+-- Already covered in index.yml / existing PKs:
+--   idx_address_utxo_owner_stake_addr
+--   idx_withdrawal_address
+--   idx_withdrawal_address_slot
+--   idx_reward_rest_address_slot
+--   idx_instant_reward_address_slot
+--   idx_delegation_vote_drep_id
+--   transaction.tx_hash (PRIMARY KEY)
 
--- Target: address_tx_amount WHERE stake_address = ?
--- Used by: /accounts/{stake}/addresses/total, /accounts/{stake}/transactions
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_address_tx_amount_stake_address
-    ON address_tx_amount (stake_address);
+-- Target: save-address fast path for /accounts/{stake}/addresses
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_address_stake_address_addr_full
+    ON address (stake_address, addr_full);
 
--- Target: address_tx_amount WHERE stake_address = ? ORDER BY slot
--- Used by: /accounts/{stake}/transactions (pagination with ordering)
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_address_tx_amount_stake_addr_slot
-    ON address_tx_amount (stake_address, slot);
+-- Target: /accounts/{stake}/addresses ordered by owner_addr
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_address_utxo_owner_stake_addr_owner_addr
+    ON address_utxo (owner_stake_addr, owner_addr);
 
--- Target: transaction WHERE tx_hash = ? (LEFT JOIN from address_tx_amount)
--- Used by: /accounts/{stake}/transactions (tx_index), /delegations (block_time)
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_transaction_tx_hash
-    ON transaction (tx_hash);
+-- Target: /accounts/{stake}/utxos and output-side transaction batch scans
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_address_utxo_owner_stake_addr_slot_output_index
+    ON address_utxo (owner_stake_addr, slot, output_index);
+
+-- Target: unspent checks and joins from address_utxo -> tx_input
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_tx_input_tx_hash_output_index
+    ON tx_input (tx_hash, output_index);
+
+-- Target: spending-side transaction lookups in /accounts/{stake}/transactions
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_tx_input_spent_tx_hash
+    ON tx_input (spent_tx_hash);
 ```
 
 </details>
