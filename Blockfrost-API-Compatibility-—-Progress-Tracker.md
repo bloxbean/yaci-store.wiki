@@ -58,7 +58,7 @@ These are **persistent limitations** across all merged and in-progress modules. 
 
 | Item | Affected endpoints | Notes |
 |---|---|---|
-| **Shared `account_rewards` DB view is still missing** | `/accounts/{stake}` | `withdrawable_amount` currently matches tested preprod datasets, but it is still computed in the reader instead of a reusable DB view. Follow-up issue should add `account_rewards` for `withdrawable_amount` and keep same-slot tie-breaking as later work. |
+| **[Shared `account_rewards` DB view](https://github.com/bloxbean/yaci-store/issues/897) is still missing** | `/accounts/{stake}` | `withdrawable_amount` currently matches tested preprod datasets, but it is still computed in the reader instead of a reusable DB view. Follow-up issue should add `account_rewards` for `withdrawable_amount` and keep same-slot tie-breaking as later work. |
 
 ### Minor / Cosmetic Gaps
 
