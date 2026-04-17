@@ -20,8 +20,8 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 
 | Module | Endpoints | Issue | PR | Status |
 |---|---|---|---|---|
-| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#835](https://github.com/bloxbean/yaci-store/issues/835) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Open — validated on 6 preprod datasets, `141 / 144` checks matched; only accepted AdaPot `/rewards` timing limitation remains |
-| **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — needs review |
+| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#835](https://github.com/bloxbean/yaci-store/issues/835) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Open — validated on 5 datasets (`118 / 120`); only accepted AdaPot `/rewards` timing limitation remains |
+| **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — final rerun complete on 3 datasets, `36 / 60` exact (`12 / 20` each); remaining diffs are known limitations/upstream gaps |
 | **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#851](https://github.com/bloxbean/yaci-store/issues/851) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | Open — ready to merge |
 | **Governance** | `/governance/dreps/*` + `/governance/proposals/*` (17 endpoints) | [#864](https://github.com/bloxbean/yaci-store/issues/864) | [#865](https://github.com/bloxbean/yaci-store/pull/865) | Open — reviewers assigned |
 | **Network** | `/`, `/genesis`, `/network`, `/network/eras` (4 endpoints) | — | [#866](https://github.com/bloxbean/yaci-store/pull/866) | Open — partially stubbed |
@@ -29,50 +29,99 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 
 ---
 
-## ⚠️ Known Gaps vs Blockfrost Compatibility
+## ⚠️ Module-by-module mismatches & known gaps
 
-These are **persistent limitations** across all merged and in-progress modules. They are tracked here for traceability.
+Each module now tracks its own mismatch set and known gaps in one place.
 
-### Structural / Architectural Gaps
+<details>
+<summary><strong>Epoch</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/780">#780</a> (merged)</summary>
 
-| Gap | Affected endpoints | Root cause | Fix path |
-|---|---|---|---|
-| **CBOR format mismatch** — returns body-only CBOR (`a8xx`) instead of full tx envelope (`84xx` = body + witnesses + metadata) | `/blocks/{hash}/txs/cbor`, `/txs/{hash}/cbor` | `TransactionProcessor` stores body-only CBOR | Requires schema + processor change ([#829](https://github.com/bloxbean/yaci-store/issues/829)) |
-| **`tx.size` smaller than Blockfrost** | `/txs/{hash}` | `TRANSACTION_CBOR.CBOR_SIZE` is body-only, not full tx size | Fix alongside CBOR format above |
-| **Off-chain pool metadata always null** — `name`, `ticker`, `homepage`, `description` | `/pools/{id}`, `/pools/{id}/metadata`, `/txs/{hash}/pool_updates` | yaci-store does not crawl off-chain pool metadata URLs | Requires separate metadata crawler |
-| **Token metadata always null** — `metadata`, `onchain_metadata` | `/assets/{asset}` | No token registry / CIP-68 metadata ingestion | Requires token metadata store |
-| **`POST /tx/submit` not supported** | `/tx/submit` | Requires direct node submit API integration | Out of scope for indexer |
+- `active_stake` can be `null` on `/epochs/*` when `store.adapot.enabled=false` (expected graceful degradation)
+- `epoch.total_fees` mismatch on `/epochs/{number}` — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/781">#781</a>
+- performance gap on `/epochs/{number}/blocks*` — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/791">#791</a>
 
-### Data Gaps (require optional stores enabled)
+</details>
 
-| Gap | Affected endpoints | Required config | Notes |
-|---|---|---|---|
-| **`active_stake` null** | `/epochs/*` | `store.adapot.enabled=true` | Graceful degradation when disabled |
-| **Latest `/accounts/{stake}/rewards` row can lag Blockfrost by 1 row** | `/accounts/{stake}/rewards` | `store.adapot.enabled=true` | Accepted AdaPot timing limitation on live data. Reproduced on preprod dataset validation for `C_many_regs`, `F_balanced_history`, and `L_mixed_reward_history` during [#836](https://github.com/bloxbean/yaci-store/pull/836) |
-| **`live_stake` / `live_delegators` always `"0"`** | `/pools/{id}`, `/pools/extended` | Requires real-time ledger state | Not available in yaci-store — tracked in [#847](https://github.com/bloxbean/yaci-store/pull/847) |
-| **`calidus_key` always null** | `/pools/{id}` | CIP-0119 not indexed | Out of scope |
-| **`ratified_epoch` / `expired_epoch` null** | `/governance/proposals/*` | `store.governance-aggr.enabled=true` | Graceful degradation — tracked in [#865](https://github.com/bloxbean/yaci-store/pull/865) |
-| **`json_metadata` / `bytes` null** on governance anchors | `/governance/dreps/{id}/metadata`, `/governance/proposals/{id}/metadata` | External metadata fetching out of scope | On-chain anchor URL/hash returned only |
+<details>
+<summary><strong>Address</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/784">#784</a> (merged)</summary>
 
-### Account follow-up (architecture, not current parity blocker)
+- `/addresses/{address}/extended` mirrors base response; `decimals` and `has_nft_onchain_metadata` unavailable without CIP-68 ingestion
 
-| Item | Affected endpoints | Notes |
-|---|---|---|
-| **[Shared `account_rewards` DB view](https://github.com/bloxbean/yaci-store/issues/897) is still missing** | `/accounts/{stake}` | `withdrawable_amount` currently matches tested preprod datasets, but it is still computed in the reader instead of a reusable DB view. Follow-up issue should add `account_rewards` for `withdrawable_amount` and keep same-slot tie-breaking as later work. |
+</details>
 
-### Minor / Cosmetic Gaps
+<details>
+<summary><strong>Asset</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/780">#780</a> (merged)</summary>
 
-| Gap | Affected endpoints | Notes |
-|---|---|---|
-| **`epoch.total_fees` mismatch** | `/epochs/{number}` | DB `epoch.total_fees` wrong; correct: `SUM(block.total_fees)` — [#781](https://github.com/bloxbean/yaci-store/issues/781) (open, assigned) |
-| **Block distribution query slow** | `/epochs/{number}/blocks`, `/epochs/{number}/blocks/{pool_id}` | Full scan on `block` table when filtering by epoch + ordering by slot — [#791](https://github.com/bloxbean/yaci-store/issues/791) (open). Fix: `idx_block_epoch_slot` already shipped in `blockfrost-blocks-index-postgresql.sql` |
-| **Phantom assets cause pagination shift** | `/assets` | 6 assets from failed/invalid transactions indexed by yaci-store but not by Blockfrost — causes row count drift on deep pages — [#795](https://github.com/bloxbean/yaci-store/issues/795) (open, assigned) |
-| **`transaction_metadata` duplicate rows on restart** | `/metadata/txs/labels`, `/{label}`, `/{label}/cbor` | `MetadataRollbackProcessor` uses `deleteBySlotGreaterThan` (exclusive) but the node re-delivers the block at the cursor slot on reconnect — inserts exact duplicates. No unique constraint on `(tx_hash, label)` — [#889](https://github.com/bloxbean/yaci-store/issues/889) (open) |
-| **`invalid_before = 0` ambiguity** | `/txs/{hash}` | Cannot distinguish absent from explicitly set to slot 0 without schema change |
-| **`cip10` always null** | `/metadata/txs/labels` | CIP-10 community registry not integrated — [#872](https://github.com/bloxbean/yaci-store/pull/872) |
-| **`supply.circulating` / `supply.locked` / `stake.live` stub** | `/network` | Stubs returning `"0"` — [#866](https://github.com/bloxbean/yaci-store/pull/866) |
-| **Plutus JSON field ordering cosmetic diff** | `/scripts/{hash}/json` | `constructor` before `fields` vs Blockfrost reverse — accepted deviation |
-| **`/addresses/{address}/extended` mirrors base response** | `/addresses/{address}/extended` | `decimals` and `has_nft_onchain_metadata` unavailable without CIP-68 ingestion |
+- token metadata fields (`metadata`, `onchain_metadata`) are null without token registry / CIP-68 ingestion
+- `/assets` pagination drift from phantom assets indexed locally but absent on Blockfrost — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/795">#795</a>
+
+</details>
+
+<details>
+<summary><strong>Block</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/811">#811</a> (merged)</summary>
+
+- `/blocks/{hash}/txs/cbor` returns body-only CBOR (`a8xx`) instead of full tx envelope (`84xx`) — shared issue tracked in <a href="https://github.com/bloxbean/yaci-store/issues/829">#829</a>
+
+</details>
+
+<details>
+<summary><strong>Transaction</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/818">#818</a> (merged)</summary>
+
+- `/txs/{hash}/cbor` returns body-only CBOR (`a8xx`) instead of full tx envelope (`84xx`) — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/829">#829</a>
+- `/txs/{hash}` `size` is smaller than Blockfrost because stored CBOR size is body-only
+- `invalid_before = 0` ambiguity cannot distinguish absent value from explicit slot `0` without schema change
+- `POST /tx/submit` is unsupported (out of scope for indexer)
+
+</details>
+
+<details>
+<summary><strong>Account</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/836">#836</a> (open)</summary>
+
+- latest `/accounts/{stake}/rewards` row may lag Blockfrost by one row on live data when AdaPot materialization is behind (accepted timing limitation)
+- follow-up architecture gap: shared `account_rewards` DB view is still missing for reusable `withdrawable_amount` derivation
+
+</details>
+
+<details>
+<summary><strong>Pools</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/847">#847</a> (open)</summary>
+
+Remaining mismatch set:
+- `/pools/extended` (stake semantics + off-chain metadata fields)
+- `/pools/retired` (same-epoch tie-order drift)
+- `/pools/{id}` (`calidus_key` + live/active size semantics)
+- `/pools/{id}/metadata` (off-chain metadata unsupported)
+- `/pools/{id}/votes` (Blockfrost preprod returns `404` for all pools)
+</details>
+
+<details>
+<summary><strong>Scripts</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/852">#852</a> (open)</summary>
+
+- `/scripts/{hash}/json` has cosmetic JSON key-order difference (`constructor` before `fields`)
+
+</details>
+
+<details>
+<summary><strong>Governance</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/865">#865</a> (open)</summary>
+
+- `ratified_epoch` / `expired_epoch` are `null` on `/governance/proposals/*` when `store.governance-aggr.enabled=false`
+- anchor `json_metadata` / `bytes` are null for `/governance/dreps/{id}/metadata` and `/governance/proposals/{id}/metadata` (external fetch out of scope)
+
+</details>
+
+<details>
+<summary><strong>Network</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/866">#866</a> (open)</summary>
+
+- `/network` fields `supply.circulating`, `supply.locked`, and `stake.live` are stubbed (`"0"`)
+
+</details>
+
+<details>
+<summary><strong>Metadata</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/872">#872</a> (open)</summary>
+
+- `transaction_metadata` duplicate rows can appear after reconnect/restart; rollback delete boundary is exclusive — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/889">#889</a>
+- `cip10` remains null on `/metadata/txs/labels` (registry integration not included)
+
+</details>
 
 ---
 
