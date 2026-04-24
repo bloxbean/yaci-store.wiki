@@ -13,6 +13,7 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 | **Asset** | `/assets/*` — list, detail, history, txs, addresses, policy (7 endpoints) | [#780](https://github.com/bloxbean/yaci-store/pull/780) | Feb 2026 |
 | **Block** | `/blocks/*` — latest, by hash/slot/number, txs, next/previous, addresses, CBOR (11 endpoints) | [#811](https://github.com/bloxbean/yaci-store/pull/811) | Mar 2026 |
 | **Transaction** | `/txs/*` — detail, UTXOs, CBOR, metadata, metadata/cbor, redeemers, stakes, delegations, withdrawals, mirs, pool_updates, pool_retires, required_signers (13 endpoints) | [#818](https://github.com/bloxbean/yaci-store/pull/818) | Apr 2026 |
+| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Apr 2026 |
 
 ---
 
@@ -20,11 +21,10 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 
 | Module | Endpoints | Issue | PR | Status |
 |---|---|---|---|---|
-| **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#835](https://github.com/bloxbean/yaci-store/issues/835) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Open — validated on 5 datasets (`118 / 120`); only accepted AdaPot `/rewards` timing limitation remains |
-| **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — final rerun complete on 3 datasets, `36 / 60` exact (`12 / 20` each); remaining diffs are known limitations/upstream gaps |
-| **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#851](https://github.com/bloxbean/yaci-store/issues/851) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | Open — ready to merge |
+| **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — remaining diffs are known limitations/upstream gaps |
+| **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#851](https://github.com/bloxbean/yaci-store/issues/851) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | Open — only accepted `/scripts` list sync-gap limitation remains |
 | **Governance** | `/governance/dreps/*` + `/governance/proposals/*` (17 endpoints) | [#864](https://github.com/bloxbean/yaci-store/issues/864) | [#865](https://github.com/bloxbean/yaci-store/pull/865) | Open — reviewers assigned |
-| **Network** | `/`, `/genesis`, `/network`, `/network/eras` (4 endpoints) | — | [#866](https://github.com/bloxbean/yaci-store/pull/866) | Open — partially stubbed |
+| **Network** | `/`, `/genesis`, `/network`, `/network/eras` (4 endpoints) | — | [#866](https://github.com/bloxbean/yaci-store/pull/866) | Open — accepted limitations: static root identity, `supply.locked` stub, `stake.live` structural gap, Conway `end` null |
 | **Metadata** | `/metadata/txs/labels`, `/{label}`, `/{label}/cbor` (3 endpoints) | — | [#872](https://github.com/bloxbean/yaci-store/pull/872) | Open — ready to merge |
 
 ---
@@ -75,7 +75,7 @@ Each module now tracks its own mismatch set and known gaps in one place.
 </details>
 
 <details>
-<summary><strong>Account</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/836">#836</a> (open)</summary>
+<summary><strong>Account</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/836">#836</a> (merged)</summary>
 
 - latest `/accounts/{stake}/rewards` row may lag Blockfrost by one row on live data when AdaPot materialization is behind (accepted timing limitation)
 - follow-up architecture gap: shared `account_rewards` DB view is still missing for reusable `withdrawable_amount` derivation
@@ -91,12 +91,16 @@ Remaining mismatch set:
 - `/pools/{id}` (`calidus_key` + live/active size semantics)
 - `/pools/{id}/metadata` (off-chain metadata unsupported)
 - `/pools/{id}/votes` (Blockfrost preprod returns `404` for all pools)
+- `/pools/{id}/relays` (error is in upstream `yaci 0.4.0` `SingleHostAddr` CBOR decoder: IPv6 2-byte groups decoded with wrong endianness; see `docs/issues/yaci-ipv6-relay-endianness.md`)
+- `/pools/{id}/history` (tiny floating serialization tail)
+
 </details>
 
 <details>
 <summary><strong>Scripts</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/852">#852</a> (open)</summary>
 
-- `/scripts/{hash}/json` has cosmetic JSON key-order difference (`constructor` before `fields`)
+Accepted limitation:
+- `/scripts` first-page overlap is partial — local preprod DB has 136,214 of 137,732 scripts with `NULL` slot (genesis-era); Blockfrost has indexed further back; ordering within locally available scripts is correct. Will resolve as node finishes syncing.
 
 </details>
 
@@ -111,7 +115,11 @@ Remaining mismatch set:
 <details>
 <summary><strong>Network</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/866">#866</a> (open)</summary>
 
-- `/network` fields `supply.circulating`, `supply.locked`, and `stake.live` are stubbed (`"0"`)
+Accepted limitations:
+- `GET /` `url` and `version` reflect local service identity, not Blockfrost's hosted values — expected for RYO deployments
+- `supply.locked` returns `"0"` — formula verified against DB (~355 ADA sync-lag diff); accepted as stub in this PR
+- `stake.live` returns `"0"` — requires the Cardano node's in-memory mark snapshot via Local State Query; not reproducible from chain tables (every DB approach overshoots by 43–101B)
+- `GET /network/eras` Conway `end` is `null` — Protocol Version 11 hardfork not yet fired at time of testing (scheduled epoch 285); Blockfrost pre-fills from ratified governance action; will auto-resolve when hardfork fires, no code change needed
 
 </details>
 
@@ -487,8 +495,8 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_voting_procedure_voter_hash_voter_ty
 
 | State | Modules | Approx. Endpoints |
 |---|---|---|
-| Merged in `main` | 5 | ~47 |
-| In open PRs | 6 | ~54 |
+| Merged in `main` | 6 | ~59 |
+| In open PRs | 5 | ~43 |
 | **Total when all merged** | **11** | **~101** |
 
 ---
