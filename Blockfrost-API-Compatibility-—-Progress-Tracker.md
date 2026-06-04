@@ -14,6 +14,8 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 | **Block** | `/blocks/*` — latest, by hash/slot/number, txs, next/previous, addresses, CBOR (11 endpoints) | [#811](https://github.com/bloxbean/yaci-store/pull/811) | Mar 2026 |
 | **Transaction** | `/txs/*` — detail, UTXOs, CBOR, metadata, metadata/cbor, redeemers, stakes, delegations, withdrawals, mirs, pool_updates, pool_retires, required_signers (13 endpoints) | [#818](https://github.com/bloxbean/yaci-store/pull/818) | Apr 2026 |
 | **Account** | `/accounts/{stake}` + 11 sub-endpoints (rewards, history, delegations, registrations, withdrawals, mirs, addresses, assets, utxos, transactions) | [#836](https://github.com/bloxbean/yaci-store/pull/836) | Apr 2026 |
+| **Metadata** | `/metadata/txs/labels`, `/{label}`, `/{label}/cbor` (3 endpoints) |[#872](https://github.com/bloxbean/yaci-store/pull/872) | June 2026 |
+| **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | June 2026 |
 
 ---
 
@@ -22,10 +24,9 @@ This document is the **single source of truth** for tracking Blockfrost extensio
 | Module | Endpoints | Issue | PR | Status |
 |---|---|---|---|---|
 | **Pools** | `/pools/*` — list, extended, retired, retiring, detail, history, metadata, relays, delegators, blocks, updates, votes (12 endpoints) | [#846](https://github.com/bloxbean/yaci-store/issues/846) | [#847](https://github.com/bloxbean/yaci-store/pull/847) | Open — remaining diffs are known limitations/upstream gaps |
-| **Scripts** | `/scripts/*` — list, detail, json, cbor, redeemers, datum, datum/cbor (7 endpoints) | [#851](https://github.com/bloxbean/yaci-store/issues/851) | [#852](https://github.com/bloxbean/yaci-store/pull/852) | Open — only accepted `/scripts` list sync-gap limitation remains |
 | **Governance** | `/governance/dreps/*` + `/governance/proposals/*` (17 endpoints) | [#864](https://github.com/bloxbean/yaci-store/issues/864) | [#865](https://github.com/bloxbean/yaci-store/pull/865) | Open — reviewers assigned |
 | **Network** | `/`, `/genesis`, `/network`, `/network/eras` (4 endpoints) | — | [#866](https://github.com/bloxbean/yaci-store/pull/866) | Open — accepted limitations: static root identity, `supply.locked` stub, `stake.live` structural gap, Conway `end` null |
-| **Metadata** | `/metadata/txs/labels`, `/{label}`, `/{label}/cbor` (3 endpoints) | — | [#872](https://github.com/bloxbean/yaci-store/pull/872) | Open — ready to merge |
+
 
 ---
 
@@ -97,7 +98,7 @@ Remaining mismatch set:
 </details>
 
 <details>
-<summary><strong>Scripts</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/852">#852</a> (open)</summary>
+<summary><strong>Scripts</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/852">#852</a> (merged)</summary>
 
 Accepted limitation:
 - `/scripts` first-page overlap is partial — local preprod DB has 136,214 of 137,732 scripts with `NULL` slot (genesis-era); Blockfrost has indexed further back; ordering within locally available scripts is correct. Will resolve as node finishes syncing.
@@ -124,7 +125,7 @@ Accepted limitations:
 </details>
 
 <details>
-<summary><strong>Metadata</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/872">#872</a> (open)</summary>
+<summary><strong>Metadata</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/872">#872</a> (merged)</summary>
 
 - `transaction_metadata` duplicate rows can appear after reconnect/restart; rollback delete boundary is exclusive — tracked in <a href="https://github.com/bloxbean/yaci-store/issues/889">#889</a>
 - `cip10` remains null on `/metadata/txs/labels` (registry integration not included)
