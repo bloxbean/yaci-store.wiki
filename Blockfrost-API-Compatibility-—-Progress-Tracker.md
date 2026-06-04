@@ -2,6 +2,8 @@
 
 This document is the **single source of truth** for tracking Blockfrost extension implementation progress, known gaps vs Blockfrost, and links to all related PRs. Update this file as modules are merged or gaps are resolved.
 
+**Per-module gap tracking docs PR :** https://github.com/bloxbean/yaci-store/pull/958
+
 ---
 
 ## ✅ Merged into `main`
@@ -492,15 +494,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_voting_procedure_voter_hash_voter_ty
 
 ---
 
-## 📊 Summary
-
-| State | Modules | Approx. Endpoints |
-|---|---|---|
-| Merged in `main` | 6 | ~59 |
-| In open PRs | 5 | ~43 |
-| **Total when all merged** | **11** | **~101** |
-
----
 
 > Update this file when PRs are merged or gaps are resolved.
 > When opening a new gap-specific issue, link it back to this document for traceability.
