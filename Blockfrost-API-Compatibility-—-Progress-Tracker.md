@@ -41,7 +41,7 @@ Each module tracks its own mismatch set and known gaps in one place.
 <details>
 <summary><strong>Epoch</strong> — PR <a href="https://github.com/bloxbean/yaci-store/pull/780">#780</a>, update <a href="https://github.com/bloxbean/yaci-store/pull/969">#969</a> (merged)</summary>
 
-- `active_stake` can be `null` on `/epochs/*` when `store.adapot.enabled=false` (expected graceful degradation)
+- `active_stake` can be `null` on `/epochs/*` when `store.adapot.enabled=false`
 - epoch response parity was updated in #969
 
 </details>
