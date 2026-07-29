@@ -1,3 +1,5 @@
+For end-to-end timings across the Blocks, Epochs, Transactions, and Assets groups, see [Blockfrost API Performance Baselines](Blockfrost-API-Performance-Baselines).
+
 1. Slow **'/api/v1/blockfrost/txs/0d1d90d5a5e7a694a7d126932afbd6cddd824ef389bf068f7f0dc376edff58f9'**
 
 Reason: The root cause is a missing leading index on tx_input.spent_tx_hash.
