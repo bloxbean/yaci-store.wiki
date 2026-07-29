@@ -11,7 +11,6 @@ This page records end-to-end response-time baselines for the Yaci Store Blockfro
 | Yaci Store | `3.0.0-beta3` deployment |
 | Network | Cardano mainnet |
 | PostgreSQL | 18 |
-| Public API | `https://yaci-playground.cf-app.org/api/v1/blockfrost` |
 | Chain position during refresh | Block `13739665`, epoch `646` |
 | Approximate table cardinalities | `address_utxo`: 352.7M, `tx_input`: 341.5M, `assets`: 19.0M rows |
 | Reference public round trip | `GET /api/v1/network`: **0.591 s median** |
